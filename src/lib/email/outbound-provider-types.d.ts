@@ -1,10 +1,11 @@
 import type { AwsConfig } from "@/lib/aws/aws-types";
 
-export type SendingProvider = "none" | "cloudflare" | "resend" | "ses";
+export type SendingProvider = "none" | "cloudflare" | "resend" | "brevo" | "ses";
 
 export type OutboundProviderConfig =
 	| { provider: "cloudflare" }
 	| { provider: "resend"; apiKey: string }
+	| { provider: "brevo"; apiKey: string }
 	| { provider: "ses"; config: AwsConfig };
 
 export type OutboundProviderAttachment = {

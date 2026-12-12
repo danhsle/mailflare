@@ -2,10 +2,10 @@
 
 Mailflare keeps your mail data in your own D1 database and R2 bucket, Backblaze B2 or AWS S3 (or SQLite and local files when self-hosted). What carries mail over the wire is a choice you make **per domain**, separately for receiving and for sending:
 
-| | Cloudflare | Resend | Amazon SES |
+| | Cloudflare | Resend | Brevo (sending only) | Amazon SES |
 |---|---|---|---|
-| **Receiving** | Email Routing (the default) | `email.received` webhook | S3 + SNS notification |
-| **Sending** | Cloudflare Email Sending | Resend API | SESv2 API |
+| **Receiving** | Email Routing (the default) | `email.received` webhook | — | S3 + SNS notification |
+| **Sending** | Cloudflare Email Sending | Resend API | Brevo transactional API | SESv2 API |
 
 DNS stays on Cloudflare for every combination: Mailflare writes the records for whichever provider you pick. A domain can also be **receive-only** (sending: Not selected) or **send-only** (receiving: Not selected).
 
@@ -29,6 +29,16 @@ The key is checked against Resend when you save it. It can also come from the `R
 **Sending.** Setup creates the domain in Resend, publishes its DKIM and SPF records, and asks Resend to verify. Verification is Resend's own status: it can stay `pending` for a few minutes after the DNS is added, and **Check status** re-asks Resend without creating anything new. Replies thread correctly because Mailflare sets its own `Message-ID`.
 
 **Receiving.** Setup enables the receiving capability on the domain, points the apex MX at Resend, and registers one webhook for `email.received` at `/api/inbound/resend`. The webhook is authenticated with the Svix signing secret Resend returns when it is created; Mailflare stores that secret, which is why a webhook it did not create itself is replaced. For each event Mailflare fetches the message, downloads the raw MIME and runs it through the normal inbound pipeline. Resend must be able to reach your app, so `APP_URL` has to be a public HTTPS address.
+
+## Brevo
+
+Brevo is an outbound-only transactional sender. Save a Brevo API key in Admin → Domains → Setup sending email, select Brevo for the domain, and confirm the sender domain is both authenticated and verified in Brevo. Mailflare checks that status through Brevo's sender-domain API and offers a test message.
+
+Brevo sends through POST /v3/smtp/email using the API key. Existing Cloudflare Email Routing, MX records, inbound worker and D1/R2 storage are unchanged. Add/authenticate the sender domain and verify sender addresses in Brevo before switching production sending. Mailflare does not replace DNS records during this setup.
+
+The Brevo API accepts custom non-standard headers only. Standard RFC message headers such as In-Reply-To and References cannot be set through this API, and inline attachments are not supported by this integration. Regular attachments are supported.
+
+The key is stored in the app settings (or can be supplied as the BREVO_API_KEY Worker secret); only the primary administrator can change the saved key.
 
 ## Amazon SES
 

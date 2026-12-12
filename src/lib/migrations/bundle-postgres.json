@@ -326,6 +326,12 @@
       "statements": [
         "ALTER TABLE \"messages\" ADD COLUMN \"has_unsubscribe\" boolean DEFAULT false NOT NULL;"
       ]
+    },
+    {
+      "name": "0008_add_brevo_api_key.sql",
+      "statements": [
+        "ALTER TABLE \"app_settings\" ADD COLUMN \"brevo_api_key\" text;"
+      ]
     }
   ]
 }

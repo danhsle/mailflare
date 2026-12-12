@@ -57,6 +57,13 @@
       "when": 1793280378891,
       "tag": "0007_message_has_unsubscribe",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "5",
+      "when": 1797097705018,
+      "tag": "0008_add_brevo_api_key",
+      "breakpoints": true
     }
   ]
 }

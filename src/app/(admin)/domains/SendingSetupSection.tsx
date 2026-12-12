@@ -6,6 +6,7 @@ import type { TranslationKey } from "@/lib/i18n/types";
 import { requestJson } from "./api";
 import ProviderCard from "./ProviderCard";
 import ResendDomainSection from "./ResendDomainSection";
+import BrevoSendingConfig from "./BrevoSendingConfig";
 import SesSendingConfig from "./SesSendingConfig";
 import type { Domain, SendingProvider } from "./types";
 
@@ -15,6 +16,7 @@ type Present = Record<Option, boolean | null>;
 const OPTIONS: { id: Option; titleKey: TranslationKey; descriptionKey: TranslationKey }[] = [
 	{ id: "cloudflare", titleKey: "domains.opt.cfEmail", descriptionKey: "domains.opt.cfSendDesc" },
 	{ id: "resend", titleKey: "domains.providerResend", descriptionKey: "domains.opt.resendSendDesc" },
+	{ id: "brevo", titleKey: "domains.providerBrevo", descriptionKey: "domains.opt.brevoSendDesc" },
 	{ id: "ses", titleKey: "domains.providerSes", descriptionKey: "domains.opt.sesSendDesc" },
 ];
 
@@ -29,12 +31,13 @@ type Props = {
 	cloudflareOk: boolean;
 };
 
-type PresenceResponse = Partial<Present> & { resendStatus?: string | null; sesVerified?: boolean | null };
+type PresenceResponse = Partial<Present> & { resendStatus?: string | null; brevoStatus?: string | null; sesVerified?: boolean | null };
 
 export default function SendingSetupSection({ domain, onChange, busy, message, cloudflareConfig, cloudflareOk }: Props) {
 	const { t } = useLanguage();
-	const [present, setPresent] = useState<Present>({ cloudflare: null, resend: null, ses: null });
+	const [present, setPresent] = useState<Present>({ cloudflare: null, resend: null, brevo: null, ses: null });
 	const [resendStatus, setResendStatus] = useState<string | null>(null);
+	const [brevoStatus, setBrevoStatus] = useState<string | null>(null);
 	const [sesStatus, setSesStatus] = useState<string | null>(null);
 	const [reload, setReload] = useState(0);
 	const [removing, setRemoving] = useState<Option | null>(null);
@@ -45,11 +48,12 @@ export default function SendingSetupSection({ domain, onChange, busy, message, c
 		requestJson<PresenceResponse>(`/api/domains/${domain.id}/sending`, "GET")
 			.then((data) => {
 				if (!active) return;
-				setPresent({ cloudflare: data.cloudflare ?? null, resend: data.resend ?? null, ses: data.ses ?? null });
+				setPresent({ cloudflare: data.cloudflare ?? null, resend: data.resend ?? null, brevo: data.brevo ?? null, ses: data.ses ?? null });
 				setResendStatus(data.resendStatus ?? null);
+				setBrevoStatus(data.brevoStatus ?? null);
 				setSesStatus(data.sesVerified === null || data.sesVerified === undefined ? null : data.sesVerified ? "verified" : "pending");
 			})
-			.catch(() => { if (active) setPresent({ cloudflare: null, resend: null, ses: null }); });
+			.catch(() => { if (active) setPresent({ cloudflare: null, resend: null, brevo: null, ses: null }); });
 		return () => { active = false; };
 	}, [domain.id, domain.sendingProvider, reload]);
 
@@ -69,6 +73,7 @@ export default function SendingSetupSection({ domain, onChange, busy, message, c
 	const okFor = (option: Option): boolean | null =>
 		option === "cloudflare" ? cloudflareOk
 		: option === "resend" ? (resendStatus === null ? null : resendStatus === "verified")
+		: option === "brevo" ? (brevoStatus === null ? null : brevoStatus === "verified")
 		: (sesStatus === null ? null : sesStatus === "verified");
 
 	return (
@@ -89,10 +94,11 @@ export default function SendingSetupSection({ domain, onChange, busy, message, c
 							selected={selected}
 							disabled={busy}
 							onToggle={(on) => onChange?.(on ? option.id : "none")}
-							cleanup={{ present: !!present[option.id], busy: removing === option.id, disabled: removing !== null, onClick: () => void cleanUp(option.id, t(option.titleKey)) }}
+							cleanup={option.id === "brevo" ? null : { present: !!present[option.id], busy: removing === option.id, disabled: removing !== null, onClick: () => void cleanUp(option.id, t(option.titleKey)) }}
 						>
 							{option.id === "cloudflare" ? cloudflareConfig
 								: option.id === "resend" ? <ResendDomainSection domainId={domain.id} onStatus={setResendStatus} />
+								: option.id === "brevo" ? <BrevoSendingConfig domainId={domain.id} onStatus={setBrevoStatus} />
 								: <SesSendingConfig domainId={domain.id} onStatus={setSesStatus} />}
 						</ProviderCard>
 					);

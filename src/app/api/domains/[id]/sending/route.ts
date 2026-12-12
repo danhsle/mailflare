@@ -15,12 +15,14 @@ import { getAwsConfig } from "@/lib/aws/config";
 import { getSesIdentity } from "@/lib/aws/ses";
 import { removeSesSending } from "@/lib/aws/ses-sending";
 import { getResendDomainStatus, removeResendConfig } from "@/lib/domains/resend-domain";
+import { getBrevoKeyStatus } from "@/lib/email/outbound-provider";
+import { getBrevoSenderDomain } from "@/lib/email/brevo-api";
 import { setupDomainDnsRecord } from "@/lib/domains/dns-setup";
 import { MxConflictError } from "@/lib/domains/receiving-dns";
 
 type Params = { params: Promise<{ id: string }> };
 
-const schema = z.object({ provider: z.enum(["none", "cloudflare", "resend", "ses"]), replaceMx: z.boolean().optional() });
+const schema = z.object({ provider: z.enum(["none", "cloudflare", "resend", "brevo", "ses"]), replaceMx: z.boolean().optional() });
 
 /**
  * Chooses what sends mail for this domain. Receiving is unaffected, except that
@@ -71,13 +73,21 @@ export async function GET(request: Request, { params }: Params) {
 	const user = await requireUser(env, request);
 	const domain = await getDomainForUser(env, user.id, id);
 	if (!domain) return NextResponse.json({ error: "Not found" }, { status: 404 });
-	const [cloudflare, resendStatus, ses] = await Promise.all([
+	const [cloudflare, resendStatus, ses, brevoKey] = await Promise.all([
 		findCloudflareSending(env, domain),
 		getResendDomainStatus(env, domain),
 		sesSendingStatus(env, domain.hostname),
+		getBrevoKeyStatus(env),
 	]);
 	const resend = resendStatus === null ? null : resendStatus !== "not_registered";
-	return NextResponse.json({ cloudflare: !!cloudflare, resend, resendStatus, ses: ses === null ? null : ses.registered, sesVerified: ses?.verified ?? null }, { headers: { "Cache-Control": "no-store" } });
+	let brevoStatus: string | null = null;
+	if (brevoKey.apiKey) {
+		try {
+			const senderDomain = await getBrevoSenderDomain(brevoKey.apiKey, domain.hostname);
+			brevoStatus = senderDomain?.authenticated && senderDomain.verified ? "verified" : "pending";
+		} catch { brevoStatus = null; }
+	}
+	return NextResponse.json({ cloudflare: !!cloudflare, resend, resendStatus, brevo: brevoKey.configured, brevoStatus, ses: ses === null ? null : ses.registered, sesVerified: ses?.verified ?? null }, { headers: { "Cache-Control": "no-store" } });
 }
 
 async function sesSendingStatus(env: CloudflareEnv, hostname: string) {

@@ -301,6 +301,12 @@
       "statements": [
         "ALTER TABLE `messages` ADD `has_unsubscribe` boolean NOT NULL DEFAULT false;"
       ]
+    },
+    {
+      "name": "0008_add_brevo_api_key.sql",
+      "statements": [
+        "ALTER TABLE `app_settings` ADD `brevo_api_key` longtext;"
+      ]
     }
   ]
 }
